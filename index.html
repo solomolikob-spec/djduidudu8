@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход в Telegram</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--tg-theme-bg-color, #fff);
+            color: var(--tg-theme-text-color, #000);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        
+        .step {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+        
+        .step.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        h2 {
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #999);
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--tg-theme-hint-color, #ccc);
+            border-radius: 8px;
+            font-size: 16px;
+            background: var(--tg-theme-bg-color, #fff);
+            color: var(--tg-theme-text-color, #000);
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: var(--tg-theme-button-color, #0088cc);
+        }
+        
+        button {
+            width: 100%;
+            padding: 14px;
+            background: var(--tg-theme-button-color, #0088cc);
+            color: var(--tg-theme-button-text-color, #fff);
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        
+        button:hover {
+            opacity: 0.9;
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .message.error {
+            background: #ffe5e5;
+            color: #d00;
+            border: 1px solid #ffb3b3;
+        }
+        
+        .message.success {
+            background: #e5ffe5;
+            color: #0a0;
+            border: 1px solid #b3ffb3;
+        }
+        
+        .message.info {
+            background: #e5f3ff;
+            color: #0066cc;
+            border: 1px solid #b3d9ff;
+        }
+        
+        .loader {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 8px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .description {
+            text-align: center;
+            color: var(--tg-theme-hint-color, #999);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Шаг 1: Ввод номера телефона -->
+        <div id="step-phone" class="step active">
+            <h2>📱 Вход в аккаунт</h2>
+            <p class="description">Введите номер телефона в международном формате</p>
+            
+            <div id="phone-message"></div>
+            
+            <div class="input-group">
+                <label for="phone">Номер телефона</label>
+                <input 
+                    type="tel" 
+                    id="phone" 
+                    placeholder="+79123456789"
+                    autocomplete="tel"
+                >
+            </div>
+            
+            <button id="send-code-btn">Отправить код</button>
+        </div>
+        
+        <!-- Шаг 2: Ввод кода -->
+        <div id="step-code" class="step">
+            <h2>📩 Введите код</h2>
+            <p class="description">Код отправлен в Telegram</p>
+            
+            <div id="code-message"></div>
+            
+            <div class="input-group">
+                <label for="code">Код подтверждения</label>
+                <input 
+                    type="text" 
+                    id="code" 
+                    placeholder="12345"
+                    autocomplete="one-time-code"
+                    inputmode="numeric"
+                >
+            </div>
+            
+            <button id="verify-code-btn">Подтвердить</button>
+        </div>
+        
+        <!-- Шаг 3: Ввод пароля 2FA -->
+        <div id="step-password" class="step">
+            <h2>🔐 Двухфакторная аутентификация</h2>
+            <p class="description">Введите пароль от облачного пароля</p>
+            
+            <div id="password-message"></div>
+            
+            <div class="input-group">
+                <label for="password">Пароль</label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    placeholder="Пароль 2FA"
+                    autocomplete="current-password"
+                >
+            </div>
+            
+            <button id="verify-password-btn">Подтвердить</button>
+        </div>
+        
+        <!-- Шаг 4: Успешный вход -->
+        <div id="step-success" class="step">
+            <h2>✅ Успешно!</h2>
+            <div id="success-message" class="message success"></div>
+        </div>
+    </div>
+
+    <script>
+        // URL вашего backend (ВАЖНО: ЗАМЕНИТЕ НА СВОЙ!)
+        const API_URL = 'http://localhost:8000';
+        // Примеры:
+        // const API_URL = 'https://your-app.railway.app';
+        // const API_URL = 'https://xxxx-xxxx.ngrok.io';
+        
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.MainButton.hide();
+        
+        // Получаем ID пользователя из Telegram
+        const userId = tg.initDataUnsafe?.user?.id || 123456; // Для теста
+        
+        // Функции для показа шагов
+        function showStep(stepId) {
+            document.querySelectorAll('.step').forEach(step => {
+                step.classList.remove('active');
+            });
+            document.getElementById(stepId).classList.add('active');
+        }
+        
+        // Функции для показа сообщений
+        function showMessage(elementId, text, type = 'info') {
+            const el = document.getElementById(elementId);
+            el.innerHTML = `<div class="message ${type}">${text}</div>`;
+        }
+        
+        function clearMessage(elementId) {
+            document.getElementById(elementId).innerHTML = '';
+        }
+        
+        // Отключение/включение кнопок с загрузкой
+        function setButtonLoading(button, loading) {
+            if (loading) {
+                button.disabled = true;
+                button.dataset.originalText = button.textContent;
+                button.innerHTML = '<span class="loader"></span>Загрузка...';
+            } else {
+                button.disabled = false;
+                button.textContent = button.dataset.originalText || button.textContent;
+            }
+        }
+        
+        // ===== Шаг 1: Отправка кода =====
+        document.getElementById('send-code-btn').addEventListener('click', async () => {
+            const phone = document.getElementById('phone').value.trim();
+            const button = document.getElementById('send-code-btn');
+            
+            if (!phone) {
+                showMessage('phone-message', 'Введите номер телефона', 'error');
+                return;
+            }
+            
+            if (!phone.startsWith('+')) {
+                showMessage('phone-message', 'Номер должен начинаться с +', 'error');
+                return;
+            }
+            
+            clearMessage('phone-message');
+            setButtonLoading(button, true);
+            
+            try {
+                const response = await fetch(`${API_URL}/api/send-code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        phone: phone
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showStep('step-code');
+                    showMessage('code-message', data.message, 'success');
+                } else {
+                    showMessage('phone-message', data.detail || 'Ошибка', 'error');
+                }
+            } catch (error) {
+                showMessage('phone-message', 'Ошибка соединения с сервером', 'error');
+            } finally {
+                setButtonLoading(button, false);
+            }
+        });
+        
+        // ===== Шаг 2: Проверка кода =====
+        document.getElementById('verify-code-btn').addEventListener('click', async () => {
+            const code = document.getElementById('code').value.trim();
+            const button = document.getElementById('verify-code-btn');
+            
+            if (!code) {
+                showMessage('code-message', 'Введите код', 'error');
+                return;
+            }
+            
+            clearMessage('code-message');
+            setButtonLoading(button, true);
+            
+            try {
+                const response = await fetch(`${API_URL}/api/verify-code`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        code: code
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    if (data.requires_2fa) {
+                        showStep('step-password');
+                        showMessage('password-message', data.message, 'info');
+                    } else {
+                        showStep('step-success');
+                        document.getElementById('success-message').textContent = data.message;
+                        // Закрываем WebApp через 3 секунды
+                        setTimeout(() => tg.close(), 3000);
+                    }
+                } else {
+                    showMessage('code-message', data.detail || 'Ошибка', 'error');
+                }
+            } catch (error) {
+                showMessage('code-message', 'Ошибка соединения с сервером', 'error');
+            } finally {
+                setButtonLoading(button, false);
+            }
+        });
+        
+        // ===== Шаг 3: Проверка пароля 2FA =====
+        document.getElementById('verify-password-btn').addEventListener('click', async () => {
+            const password = document.getElementById('password').value.trim();
+            const button = document.getElementById('verify-password-btn');
+            
+            if (!password) {
+                showMessage('password-message', 'Введите пароль', 'error');
+                return;
+            }
+            
+            clearMessage('password-message');
+            setButtonLoading(button, true);
+            
+            try {
+                const response = await fetch(`${API_URL}/api/verify-password`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        password: password
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showStep('step-success');
+                    document.getElementById('success-message').textContent = data.message;
+                    // Закрываем WebApp через 3 секунды
+                    setTimeout(() => tg.close(), 3000);
+                } else {
+                    showMessage('password-message', data.detail || 'Ошибка', 'error');
+                }
+            } catch (error) {
+                showMessage('password-message', 'Ошибка соединения с сервером', 'error');
+            } finally {
+                setButtonLoading(button, false);
+            }
+        });
+        
+        // Enter для отправки форм
+        document.getElementById('phone').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('send-code-btn').click();
+        });
+        
+        document.getElementById('code').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('verify-code-btn').click();
+        });
+        
+        document.getElementById('password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('verify-password-btn').click();
+        });
+        
+        // Уведомляем Telegram, что WebApp готов
+        tg.ready();
+    </script>
+</body>
+</html>
